@@ -48,7 +48,8 @@ footer button{background:none;border:0;color:#6b7280;text-decoration:underline;f
 </style>
 </head>
 <body>
-<header><img src="./logo-96.png" alt=""><h1>বাকি খাতা</h1><button id="ref" title="রিফ্রেশ">⟳</button></header>
+<header><img src="./logo-96.png" alt=""><h1>বাকি খাতা</h1><button id="inst" title="অ্যাপ ইনস্টল" style="display:none">⬇ ইনস্টল</button><button id="shr" title="শেয়ার">↗</button><button id="ref" title="রিফ্রেশ">⟳</button></header>
+<div id="tip" style="display:none;background:#fffbeb;border-bottom:1px solid #fde68a;padding:10px 14px;font-size:14px"></div>
 <main id="main"><div class="card mut">লোড হচ্ছে…</div></main>
 <footer id="foot"></footer>
 <script>
@@ -66,7 +67,11 @@ const dTxt=d=>d?bn(d.slice(8,10))+' '+MN[+d.slice(5,7)-1].slice(0,3)+'.':'—';
 const LS='dffBaki_v1';
 let S={};try{S=JSON.parse(localStorage.getItem(LS)||'{}');}catch(e){S={};}
 const save=()=>localStorage.setItem(LS,JSON.stringify(S));
-// personal link: #s=<script id>&c=<code>   (office: #s=<script id>&admin)
+function isApp(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone||document.referrer.startsWith('android-app://')||sessionStorage.getItem('isApp')==='1';}
+if(document.referrer.startsWith('android-app://'))sessionStorage.setItem('isApp','1');
+const SID='AKfycbznA8xPMhWvzTJchc0mCQ93ZOj-E7PoNs7Auwv1JBjX-3EoxTNveWIpuaGm_X0x17td'; // the office's own Google link id (filled in by the computer)
+if(!S.s&&!/^__/.test(SID)){S.s=SID;}
+// old style links still work: #s=<script id>&c=<code>   (office: #s=<script id>&admin)
 (function(){const h=new URLSearchParams(location.hash.slice(1));
   if(h.get('s'))S.s=h.get('s').replace(/[^\w\-]/g,'');
   if(h.get('c')){S.c=h.get('c').replace(/\D/g,'');S.mode='dff';S.data=null;}
@@ -84,11 +89,13 @@ async function load(){
   $('ref').textContent='…';
   try{
     if(S.mode==='admin'){const j=await call({action:'dueall',key:S.k});S.all={made:j.made,order:j.order,dffs:j.dffs};}
-    else{const j=await call({action:'due',code:S.c});S.data={made:j.made,dff:j.dff};}
+    else{const j=await call({action:'due',code:S.c});
+      if(S.id&&String(j.dff.id||'')!==S.id)throw new Error('আইডি বা পাসওয়ার্ড ভুল');
+      S.data={made:j.made,dff:j.dff};}
     save();
   }catch(e){ERR=(!navigator.onLine||e instanceof TypeError)?'সংযোগ পাওয়া যায়নি — আগের দেখা হিসাব দেখাচ্ছে':e.message;
-    if(/কোড মেলেনি/.test(e.message)){S.data=null;save();}
-    if(/চাবি মেলেনি/.test(e.message)){S.k='';S.all=null;save();}}
+    if(/কোড মেলেনি|ভুল/.test(e.message)){ERR='আইডি বা পাসওয়ার্ড ভুল';S.data=null;S.c='';S.id='';save();}
+    if(/চাবি মেলেনি/.test(e.message)){ERR='আইডি বা পাসওয়ার্ড ভুল';S.k='';S.all=null;S.mode='';save();}}
   $('ref').textContent='⟳';render();
 }
 $('ref').onclick=load;
@@ -127,9 +134,19 @@ function render(){
   const main=$('main');let h=ERR?`<div class="err">${esc(ERR)}</div>`:'';
   $('foot').innerHTML='';
   if(!S.s){main.innerHTML=h+`<div class="card"><b>অফিস থেকে পাওয়া লিংকটা খুলুন</b><div class="sm mut" style="margin-top:6px">প্রত্যেকের জন্য আলাদা লিংক আছে। WhatsApp-এ পাওয়া লিংকে একবার চাপ দিলেই আপনার হিসাব খুলবে।</div></div>`;return;}
+  if((S.mode==='admin'&&!S.k)||(S.mode!=='admin'&&!S.c)){
+    main.innerHTML=h+`<div class="card" style="max-width:420px;margin:20px auto"><div style="text-align:center"><img src="logo-96.png" alt="" style="width:72px;height:72px;border-radius:16px"><h2 style="margin:8px 0 2px">লগইন করুন</h2><div class="sm mut">অফিস থেকে পাওয়া আইডি আর পাসওয়ার্ড দিন</div></div>
+      <label class="sm" style="display:block;margin:14px 0 4px">আইডি</label><input class="inp" id="lid" autocomplete="username" style="letter-spacing:1px">
+      <label class="sm" style="display:block;margin:12px 0 4px">পাসওয়ার্ড</label><input class="inp" id="lpw" type="password" autocomplete="current-password">
+      <button class="btn p" id="go" style="width:100%;margin-top:14px;font-size:17px">ঢুকুন</button>
+      ${isApp()?'':`<a href="Baki-Khata.apk" download class="btn" style="display:block;text-align:center;margin-top:12px;text-decoration:none;color:#14532d">📱 অ্যান্ড্রয়েড অ্যাপ (APK) ডাউনলোড</a>`}</div>`;
+    const go=()=>{const id=$('lid').value.trim(),pw=$('lpw').value.trim();if(!id||!pw)return;ERR='';
+      if(!/^admin$/i.test(id)){ERR='আইডি বা পাসওয়ার্ড ভুল';render();return;}
+      // everyone uses ID "admin": an 8-digit password = that DFF's own account, anything else = office key (all DFFs)
+      if(/^\d{8}$/.test(pw)){S.mode='dff';S.id='';S.c=pw;S.data=null;}else{S.mode='admin';S.k=pw;}
+      save();main.innerHTML='<div class="card mut">লোড হচ্ছে…</div>';load();};
+    $('go').onclick=go;$('lpw').onkeydown=e=>{if(e.key==='Enter')go();};return;}
   if(S.mode==='admin'){
-    if(!S.k){main.innerHTML=h+`<div class="card"><b>অফিস লগইন</b><div class="sm mut" style="margin:6px 0 10px">Google সংযোগের গোপন চাবিটা দিন (এই ফোনেই থাকবে)।</div><input class="inp" id="key" type="password" style="letter-spacing:0"><div style="margin-top:10px;text-align:right"><button class="btn p" id="go">ঢুকুন</button></div></div>`;
-      $('go').onclick=()=>{S.k=$('key').value.trim();save();load();};return;}
     const A=S.all;if(!A){main.innerHTML=h+'<div class="card mut">লোড হচ্ছে…</div>';return;}
     if(SEL&&A.dffs[SEL]){main.innerHTML=h+`<div style="margin-bottom:10px"><button class="btn" id="back">◀ সবার তালিকা</button></div>`+dffHtml(A.dffs[SEL],A.made);$('back').onclick=()=>{SEL=null;MON=null;render();window.scrollTo(0,0);};bindChips();return;}
     let tot=0;const list=A.order.map(k=>{const x=A.dffs[k],l=x.m[x.m.length-1];const b=l?l.cb:0;tot+=b;return {k,x,b};}).sort((a,b)=>b.b-a.b);
@@ -139,20 +156,32 @@ function render(){
     const draw=()=>{const q=$('q').value.trim().toLowerCase();$('lst').innerHTML=list.filter(o=>!q||o.x.n.toLowerCase().includes(q)).map(o=>`<div class="it" data-k="${esc(o.k)}"><span>${esc(o.x.n)}<span class="ro">${esc(o.x.g||'')}</span></span><b class="${o.b>0?'neg':'pos'}">${bn(fmt(o.b))}</b></div>`).join('')||'<div class="mut">কেউ নেই</div>';
       document.querySelectorAll('.it').forEach(e=>e.onclick=()=>{SEL=e.dataset.k;MON=null;render();window.scrollTo(0,0);});};
     $('q').oninput=draw;draw();
-    $('foot').innerHTML='<button id="out">এই ফোন থেকে অফিস লগইন মুছুন</button>';$('out').onclick=()=>{if(confirm('মুছবেন?')){S.k='';S.all=null;save();render();}};
+    $('foot').innerHTML='<button id="out">লগআউট</button>';$('out').onclick=()=>{if(confirm('লগআউট করবেন?')){S.k='';S.all=null;S.mode='';SEL=null;save();render();}};
     return;
   }
-  if(!S.c){main.innerHTML=h+`<div class="card"><b>আপনার ৮ সংখ্যার কোড দিন</b><div class="sm mut" style="margin:6px 0 10px">অফিস থেকে পাওয়া কোড।</div><input class="inp" id="code" inputmode="numeric" maxlength="8"><div style="margin-top:10px;text-align:right"><button class="btn p" id="go">দেখুন</button></div></div>`;
-    $('go').onclick=()=>{S.c=$('code').value.replace(/\D/g,'');S.mode='dff';save();load();};return;}
-  if(!S.data){main.innerHTML=h+(ERR?`<div class="card"><button class="btn" id="rc">অন্য কোড দিন</button></div>`:'<div class="card mut">লোড হচ্ছে…</div>');if($('rc'))$('rc').onclick=()=>{S.c='';save();ERR='';render();};return;}
+  if(!S.data){main.innerHTML=h+'<div class="card mut">লোড হচ্ছে…</div>';return;}
   main.innerHTML=h+dffHtml(S.data.dff,S.data.made);bindChips();
-  $('foot').innerHTML='<button id="out">এই ফোন থেকে বের হন</button>';$('out').onclick=()=>{if(confirm('এই ফোন থেকে আপনার হিসাব মুছে যাবে। আবার দেখতে অফিসের লিংক লাগবে।')){S.c='';S.data=null;save();render();}};
+  $('foot').innerHTML='<button id="out">লগআউট</button>';$('out').onclick=()=>{if(confirm('লগআউট করবেন? আবার দেখতে আইডি-পাসওয়ার্ড লাগবে।')){S.c='';S.id='';S.data=null;S.mode='';save();render();}};
 }
 function bindChips(){document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{MON=b.dataset.m;render();});}
 
 render();load();
 setInterval(()=>{if(!document.hidden)load();},5*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
+// ---- share the app + install button
+const HOME='https://jamuna-modhupur.github.io/Baki-Khata/';
+$('shr').onclick=async()=>{const txt='বাকি খাতা অ্যাপ\nঅ্যান্ড্রয়েড অ্যাপ (APK) নামাতে: '+HOME+'Baki-Khata.apk\nঅথবা সরাসরি খুলুন: '+HOME+'\nআইডি: admin, পাসওয়ার্ড অফিস থেকে নিন।';
+  if(navigator.share){try{await navigator.share({title:'বাকি খাতা',text:txt,url:HOME});}catch(e){}}
+  else location.href='https://wa.me/?text='+encodeURIComponent(txt);};
+let DP=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e;$('inst').style.display='';});
+$('inst').onclick=async()=>{if(!DP)return;DP.prompt();try{await DP.userChoice;}catch(e){}DP=null;$('inst').style.display='none';};
+window.addEventListener('appinstalled',()=>{$('inst').style.display='none';});
+(function(){const ua=navigator.userAgent,standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(standalone||isApp()){$('shr').style.display='';return;}
+  if(/FBAN|FBAV|Instagram|WhatsApp|; wv\)/i.test(ua)){$('tip').innerHTML='অ্যাপ হিসেবে রাখতে উপরের <b>⋮</b> মেনু থেকে <b>"Chrome-এ খুলুন"</b> (Open in Chrome) চাপুন।';$('tip').style.display='';}
+  else if(/Android/i.test(ua)){$('tip').innerHTML='ফোনে অ্যাপ হিসেবে রাখতে উপরের <b>⬇ ইনস্টল</b> চাপুন, অথবা ব্রাউজারের <b>⋮</b> মেনু → <b>Add to Home screen / Install app</b>।';$('tip').style.display='';}
+})();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
