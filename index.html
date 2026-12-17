@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14532d">
+<title>বাকি খাতা</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;background:#f3f6f4;color:#1f2937;font-size:15px}
+header{position:sticky;top:0;z-index:5;background:#14532d;color:#fff;display:flex;align-items:center;gap:10px;padding:10px 14px}
+header img{width:34px;height:34px;border-radius:8px;background:#fff;padding:2px}
+header h1{font-size:19px;margin:0;flex:1}
+header button{border:0;border-radius:8px;padding:6px 10px;font-size:16px;background:rgba(255,255,255,.2);color:#fff}
+main{max-width:760px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px;margin-bottom:12px}
+.mut{color:#6b7280}.sm{font-size:13px}
+.big{font-size:30px;font-weight:700}
+.neg{color:#b91c1c}.pos{color:#15803d}
+.grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:560px){.grid4{grid-template-columns:repeat(4,1fr)}}
+.box{border-radius:10px;padding:10px;background:#f0fdf4;text-align:center}
+.box b{display:block;font-size:17px;margin-top:2px}
+.box.r{background:#fef2f2}.box.d{background:#14532d;color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid #d1d5db;background:#fff;border-radius:20px;padding:6px 14px;font-size:14px}
+.chip.on{background:#14532d;color:#fff;border-color:#14532d}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid #eef0f2;vertical-align:top}
+th{background:#f9fafb;font-weight:600;text-align:left;font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr:nth-child(even) td{background:#fcfdfc}
+tfoot td{font-weight:700;background:#f0fdf4!important}
+.det{font-size:12px;color:#6b7280;margin-top:2px}
+.inp{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:18px;letter-spacing:2px;text-align:center}
+.btn{border:1px solid #d1d5db;background:#fff;border-radius:10px;padding:10px 14px;font-size:15px}
+.btn.p{background:#14532d;color:#fff;border-color:#14532d}
+.warn{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px}
+.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px;margin-bottom:12px}
+.lst .it{display:flex;justify-content:space-between;align-items:center;padding:11px 4px;border-bottom:1px solid #eef0f2;cursor:pointer}
+.lst .it:last-child{border:0}
+.ro{display:inline-block;font-size:11px;background:#e0f2fe;color:#075985;border-radius:6px;padding:2px 6px;margin-left:6px}
+footer{text-align:center;padding:10px 0 30px}
+footer button{background:none;border:0;color:#6b7280;text-decoration:underline;font-size:13px}
+</style>
+</head>
+<body>
+<header><img src="./logo-96.png" alt=""><h1>বাকি খাতা</h1><button id="ref" title="রিফ্রেশ">⟳</button></header>
+<main id="main"><div class="card mut">লোড হচ্ছে…</div></main>
+<footer id="foot"></footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BN='০১২৩৪৫৬৭৮৯';
+const bn=s=>String(s).replace(/\d/g,d=>BN[d]);
+function fmt(n){n=Math.round((+n||0)*100)/100;const neg=n<0;n=Math.abs(n);let [i,f]=n.toFixed(2).split('.');let l=i.slice(-3),r=i.slice(0,-3);if(r)l=r.replace(/\B(?=(\d{2})+(?!\d))/g,',')+','+l;return (neg?'-':'')+l+(f!=='00'?'.'+f:'');}
+const MN=['জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর'];
+const monTxt=m=>MN[+m.slice(5,7)-1]+' '+bn(m.slice(0,4));
+const dTxt=d=>d?bn(d.slice(8,10))+' '+MN[+d.slice(5,7)-1].slice(0,3)+'.':'—';
+
+// ---- saved on this phone only
+const LS='dffBaki_v1';
+let S={};try{S=JSON.parse(localStorage.getItem(LS)||'{}');}catch(e){S={};}
+const save=()=>localStorage.setItem(LS,JSON.stringify(S));
+// personal link: #s=<script id>&c=<code>   (office: #s=<script id>&admin)
+(function(){const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('s'))S.s=h.get('s').replace(/[^\w\-]/g,'');
+  if(h.get('c')){S.c=h.get('c').replace(/\D/g,'');S.mode='dff';S.data=null;}
+  if(h.has('admin')){S.mode='admin';}
+  save();if(location.hash)history.replaceState(null,'',location.pathname+location.search);})();
+const URLX=()=>'https://script.google.com/macros/s/'+S.s+'/exec';
+async function call(body){const r=await fetch(URLX(),{method:'POST',body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw new Error(j.err||'সমস্যা হয়েছে');return j;}
+
+let MON=null,SEL=null,ERR='';
+async function load(){
+  ERR='';
+  if(!S.s){render();return;}
+  if(S.mode==='admin'&&!S.k){render();return;}
+  if(S.mode!=='admin'&&!S.c){render();return;}
+  $('ref').textContent='…';
+  try{
+    if(S.mode==='admin'){const j=await call({action:'dueall',key:S.k});S.all={made:j.made,order:j.order,dffs:j.dffs};}
+    else{const j=await call({action:'due',code:S.c});S.data={made:j.made,dff:j.dff};}
+    save();
+  }catch(e){ERR=(!navigator.onLine||e instanceof TypeError)?'সংযোগ পাওয়া যায়নি — আগের দেখা হিসাব দেখাচ্ছে':e.message;
+    if(/কোড মেলেনি/.test(e.message)){S.data=null;save();}
+    if(/চাবি মেলেনি/.test(e.message)){S.k='';S.all=null;save();}}
+  $('ref').textContent='⟳';render();
+}
+$('ref').onclick=load;
+
+function monthCalc(m){
+  const rows=m.r.map((r,i)=>({d:r[0],due:r[1],col:r[2],outlet:r[3],owner:r[4],route:r[5],mob:r[6],sheet:r[7],i}));
+  rows.sort((a,b)=>(a.d||'9999')<(b.d||'9999')?-1:(a.d||'9999')>(b.d||'9999')?1:a.i-b.i);
+  let b=m.ob,due=0,col=0;for(const r of rows){b+=r.due-r.col;r.bal=b;due+=r.due;col+=r.col;}
+  return {rows,due,col,close:Math.round(b*100)/100};
+}
+
+function dffHtml(x,made){
+  const ms=x.m||[];if(!ms.length)return '<div class="card">কোনো হিসাব নেই।</div>';
+  if(!MON||!ms.find(m=>m.mo===MON))MON=ms[ms.length-1].mo;
+  const last=ms[ms.length-1],m=ms.find(q=>q.mo===MON),c=monthCalc(m);
+  let h=`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:17px">${esc(x.n)}</b>${x.g?`<span class="ro">${esc(x.g)}</span>`:''}<div class="sm mut" style="margin-top:3px">হিসাব আপডেট: ${esc(bn(made||'—'))}</div></div></div>
+  <div style="margin-top:12px" class="mut sm">এখন আপনার কাছে বাকি</div><div class="big ${last.cb>0?'neg':'pos'}">৳ ${bn(fmt(last.cb))}</div></div>`;
+  if(ms.length>1)h+=`<div class="chips">${ms.map(q=>`<button class="chip${q.mo===MON?' on':''}" data-m="${q.mo}">${monTxt(q.mo)}</button>`).join('')}</div>`;
+  h+=`<div class="card"><b>${monTxt(MON)}</b><div class="grid4" style="margin-top:10px">
+    <div class="box"><span class="sm">মাসের শুরুর বাকি</span><b>${bn(fmt(m.ob))}</b></div>
+    <div class="box r"><span class="sm">নতুন বাকি</span><b>${bn(fmt(c.due))}</b></div>
+    <div class="box"><span class="sm">আদায়</span><b>${bn(fmt(c.col))}</b></div>
+    <div class="box d"><span class="sm">${MON===last.mo?'এখন বাকি':'মাস শেষে বাকি'}</span><b>${bn(fmt(m.cb))}</b></div></div></div>`;
+  if(Math.abs(c.close-m.cb)>0.5)h+=`<div class="warn">এই মাসের লাইনগুলো যোগ করলে ${bn(fmt(c.close))} হয়, খাতায় লেখা ${bn(fmt(m.cb))}। কোনো প্রশ্ন থাকলে অফিসে জানান।</div>`;
+  h+=`<div class="card" style="padding:8px"><table><thead><tr><th>তারিখ</th><th class="n">বাকি</th><th class="n">আদায়</th><th class="n">ব্যালান্স</th></tr></thead><tbody>
+  <tr><td colspan="3" class="mut">মাসের শুরুর বাকি</td><td class="n">${bn(fmt(m.ob))}</td></tr>`;
+  if(!c.rows.length)h+=`<tr><td colspan="4" class="mut">এই মাসে নতুন বাকি বা আদায় নেই।</td></tr>`;
+  for(const r of c.rows){const det=[r.outlet,r.owner,r.route,r.mob,r.sheet].filter(Boolean).join(' · ');
+    h+=`<tr><td>${dTxt(r.d)}${det?`<div class="det">${esc(det)}</div>`:''}</td><td class="n neg">${r.due?bn(fmt(r.due)):''}</td><td class="n pos">${r.col?bn(fmt(r.col)):''}</td><td class="n">${bn(fmt(r.bal))}</td></tr>`;}
+  h+=`</tbody><tfoot><tr><td>মোট</td><td class="n">${bn(fmt(c.due))}</td><td class="n">${bn(fmt(c.col))}</td><td class="n">${bn(fmt(c.close))}</td></tr></tfoot></table></div>
+  <div class="sm mut" style="text-align:center">এই হিসাব শুধু দেখার জন্য। কোনো ভুল মনে হলে অফিসে জানান।</div>`;
+  return h;
+}
+
+function render(){
+  const main=$('main');let h=ERR?`<div class="err">${esc(ERR)}</div>`:'';
+  $('foot').innerHTML='';
+  if(!S.s){main.innerHTML=h+`<div class="card"><b>অফিস থেকে পাওয়া লিংকটা খুলুন</b><div class="sm mut" style="margin-top:6px">প্রত্যেকের জন্য আলাদা লিংক আছে। WhatsApp-এ পাওয়া লিংকে একবার চাপ দিলেই আপনার হিসাব খুলবে।</div></div>`;return;}
+  if(S.mode==='admin'){
+    if(!S.k){main.innerHTML=h+`<div class="card"><b>অফিস লগইন</b><div class="sm mut" style="margin:6px 0 10px">Google সংযোগের গোপন চাবিটা দিন (এই ফোনেই থাকবে)।</div><input class="inp" id="key" type="password" style="letter-spacing:0"><div style="margin-top:10px;text-align:right"><button class="btn p" id="go">ঢুকুন</button></div></div>`;
+      $('go').onclick=()=>{S.k=$('key').value.trim();save();load();};return;}
+    const A=S.all;if(!A){main.innerHTML=h+'<div class="card mut">লোড হচ্ছে…</div>';return;}
+    if(SEL&&A.dffs[SEL]){main.innerHTML=h+`<div style="margin-bottom:10px"><button class="btn" id="back">◀ সবার তালিকা</button></div>`+dffHtml(A.dffs[SEL],A.made);$('back').onclick=()=>{SEL=null;MON=null;render();window.scrollTo(0,0);};bindChips();return;}
+    let tot=0;const list=A.order.map(k=>{const x=A.dffs[k],l=x.m[x.m.length-1];const b=l?l.cb:0;tot+=b;return {k,x,b};}).sort((a,b)=>b.b-a.b);
+    h+=`<div class="card"><div class="mut sm">সব DFF মিলিয়ে বাকি (${bn(list.length)} জন) · আপডেট ${esc(bn(A.made||'—'))}</div><div class="big neg">৳ ${bn(fmt(tot))}</div>
+      <input class="inp" id="q" placeholder="নাম খুঁজুন" style="letter-spacing:0;text-align:left;font-size:15px;margin-top:10px"></div><div class="card lst" id="lst"></div>`;
+    main.innerHTML=h;
+    const draw=()=>{const q=$('q').value.trim().toLowerCase();$('lst').innerHTML=list.filter(o=>!q||o.x.n.toLowerCase().includes(q)).map(o=>`<div class="it" data-k="${esc(o.k)}"><span>${esc(o.x.n)}<span class="ro">${esc(o.x.g||'')}</span></span><b class="${o.b>0?'neg':'pos'}">${bn(fmt(o.b))}</b></div>`).join('')||'<div class="mut">কেউ নেই</div>';
+      document.querySelectorAll('.it').forEach(e=>e.onclick=()=>{SEL=e.dataset.k;MON=null;render();window.scrollTo(0,0);});};
+    $('q').oninput=draw;draw();
+    $('foot').innerHTML='<button id="out">এই ফোন থেকে অফিস লগইন মুছুন</button>';$('out').onclick=()=>{if(confirm('মুছবেন?')){S.k='';S.all=null;save();render();}};
+    return;
+  }
+  if(!S.c){main.innerHTML=h+`<div class="card"><b>আপনার ৮ সংখ্যার কোড দিন</b><div class="sm mut" style="margin:6px 0 10px">অফিস থেকে পাওয়া কোড।</div><input class="inp" id="code" inputmode="numeric" maxlength="8"><div style="margin-top:10px;text-align:right"><button class="btn p" id="go">দেখুন</button></div></div>`;
+    $('go').onclick=()=>{S.c=$('code').value.replace(/\D/g,'');S.mode='dff';save();load();};return;}
+  if(!S.data){main.innerHTML=h+(ERR?`<div class="card"><button class="btn" id="rc">অন্য কোড দিন</button></div>`:'<div class="card mut">লোড হচ্ছে…</div>');if($('rc'))$('rc').onclick=()=>{S.c='';save();ERR='';render();};return;}
+  main.innerHTML=h+dffHtml(S.data.dff,S.data.made);bindChips();
+  $('foot').innerHTML='<button id="out">এই ফোন থেকে বের হন</button>';$('out').onclick=()=>{if(confirm('এই ফোন থেকে আপনার হিসাব মুছে যাবে। আবার দেখতে অফিসের লিংক লাগবে।')){S.c='';S.data=null;save();render();}};
+}
+function bindChips(){document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{MON=b.dataset.m;render();});}
+
+render();load();
+setInterval(()=>{if(!document.hidden)load();},5*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
