@@ -137,6 +137,7 @@ function render(){
     main.innerHTML=h+`<div class="card" style="max-width:420px;margin:20px auto"><div style="text-align:center"><img src="logo-96.png" alt="" style="width:72px;height:72px;border-radius:16px"><h2 style="margin:8px 0 2px">লগইন করুন</h2><div class="sm mut">অফিস থেকে পাওয়া আইডি আর পাসওয়ার্ড দিন</div></div>
       <label class="sm" style="display:block;margin:14px 0 4px">আইডি</label><input class="inp" id="lid" autocomplete="username" style="letter-spacing:1px">
       <label class="sm" style="display:block;margin:12px 0 4px">পাসওয়ার্ড</label><input class="inp" id="lpw" type="password" autocomplete="current-password">
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px"><input type="checkbox" id="lsh" style="width:18px;height:18px"> 👁 পাসওয়ার্ড দেখুন</label>
       <button class="btn p" id="go" style="width:100%;margin-top:14px;font-size:17px">ঢুকুন</button>
       ${isApp()?'':`<a href="Baki-Khata.apk" download class="btn" style="display:block;text-align:center;margin-top:12px;text-decoration:none;color:#14532d">📱 অ্যান্ড্রয়েড অ্যাপ (APK) ডাউনলোড</a>`}</div>`;
     const go=async()=>{const id=$('lid').value.trim(),pw=$('lpw').value.trim();if(!id||!pw)return;ERR='';
@@ -147,6 +148,7 @@ function render(){
         if(j.role==='admin'){S.mode='admin';S.k=pw;save();load();return;}
         S.mode='dff';S.c=pw;S.data={made:j.made,dff:j.dff};MON=null;save();render();
       }catch(e){ERR=(e instanceof TypeError)?'সংযোগ পাওয়া যায়নি, ইন্টারনেট দেখুন':e.message;render();}};
+    $('lsh').onchange=e=>{$('lpw').type=e.target.checked?'text':'password';};
     $('go').onclick=go;$('lpw').onkeydown=e=>{if(e.key==='Enter')go();};return;}
   if(S.mode==='admin'){
     const A=S.all;if(!A){main.innerHTML=h+'<div class="card mut">লোড হচ্ছে…</div>';return;}
@@ -171,7 +173,16 @@ function render(){
       <div class="sm mut" style="margin:4px 0 10px">নতুন পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন (অক্ষর আর সংখ্যা মিলিয়ে)। আইডি আগের মতোই admin থাকবে।</div>
       <label class="sm">নতুন পাসওয়ার্ড</label><input class="inp" id="np1" type="password" autocomplete="new-password">
       <label class="sm" style="display:block;margin-top:10px">আবার লিখুন</label><input class="inp" id="np2" type="password" autocomplete="new-password">
-      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="pwc" style="flex:1">বাতিল</button><button class="btn p" id="pws" style="flex:2">সেভ করুন</button></div></div>`;
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px"><input type="checkbox" id="shw" style="width:20px;height:20px"> 👁 পাসওয়ার্ড দেখুন</label>
+      <div id="pmt" class="sm" style="margin-top:6px;min-height:18px"></div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="pwc" style="flex:1">বাতিল</button><button class="btn p" id="pws" style="flex:2">সেভ করুন</button></div></div>`;
+    $('shw').onchange=e=>{const t=e.target.checked?'text':'password';$('np1').type=t;$('np2').type=t;$('np1').style.letterSpacing=$('np2').style.letterSpacing=e.target.checked?'1px':'2px';};
+    const chk=()=>{const a=$('np1').value,b=$('np2').value,m=$('pmt');
+      if(!a&&!b){m.textContent='';return;}
+      if(a.length<6){m.innerHTML='<span class="neg">অন্তত ৬ অক্ষর লাগবে ('+bn(a.length)+'টা দিয়েছেন)</span>';return;}
+      if(!b){m.textContent='';return;}
+      m.innerHTML=a===b?'<span class="pos">✓ দুটো পাসওয়ার্ড মিলেছে</span>':'<span class="neg">✗ দুটো পাসওয়ার্ড মেলেনি</span>';};
+    $('np1').oninput=chk;$('np2').oninput=chk;
     $('pwc').onclick=()=>{PWF=false;ERR='';render();};
     $('pws').onclick=async()=>{const a=$('np1').value.trim(),b=$('np2').value.trim();
       if(a.length<6){ERR='নতুন পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন';render();return;}
