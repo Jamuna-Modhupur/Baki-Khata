@@ -80,21 +80,20 @@ if(!S.s&&!/^__/.test(SID)){S.s=SID;}
 const URLX=()=>'https://script.google.com/macros/s/'+S.s+'/exec';
 async function call(body){const r=await fetch(URLX(),{method:'POST',body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw new Error(j.err||'সমস্যা হয়েছে');return j;}
 
-let MON=null,SEL=null,ERR='';
+let MON=null,SEL=null,ERR='',PWF=false;
 async function load(){
+  if(PWF)return; // don't disturb the password form
   ERR='';
   if(!S.s){render();return;}
   if(S.mode==='admin'&&!S.k){render();return;}
   if(S.mode!=='admin'&&!S.c){render();return;}
   $('ref').textContent='…';
   try{
-    if(S.mode==='admin'){const j=await call({action:'dueall',key:S.k});S.all={made:j.made,order:j.order,dffs:j.dffs};}
-    else{const j=await call({action:'due',code:S.c});
-      if(S.id&&String(j.dff.id||'')!==S.id)throw new Error('আইডি বা পাসওয়ার্ড ভুল');
-      S.data={made:j.made,dff:j.dff};}
+    if(S.mode==='admin'){const j=await call({action:'dueall',key:S.k});S.all={made:j.made,order:j.order,dffs:j.dffs,changed:j.changed||[]};}
+    else{const j=await call({action:'due',code:S.c,pw:S.c});S.data={made:j.made,dff:j.dff};}
     save();
   }catch(e){ERR=(!navigator.onLine||e instanceof TypeError)?'সংযোগ পাওয়া যায়নি — আগের দেখা হিসাব দেখাচ্ছে':e.message;
-    if(/কোড মেলেনি|ভুল/.test(e.message)){ERR='আইডি বা পাসওয়ার্ড ভুল';S.data=null;S.c='';S.id='';save();}
+    if(/কোড মেলেনি|আইডি বা পাসওয়ার্ড ভুল/.test(e.message)){ERR='আইডি বা পাসওয়ার্ড ভুল';S.data=null;S.c='';S.mode='';save();}
     if(/চাবি মেলেনি/.test(e.message)){ERR='আইডি বা পাসওয়ার্ড ভুল';S.k='';S.all=null;S.mode='';save();}}
   $('ref').textContent='⟳';render();
 }
@@ -140,15 +139,23 @@ function render(){
       <label class="sm" style="display:block;margin:12px 0 4px">পাসওয়ার্ড</label><input class="inp" id="lpw" type="password" autocomplete="current-password">
       <button class="btn p" id="go" style="width:100%;margin-top:14px;font-size:17px">ঢুকুন</button>
       ${isApp()?'':`<a href="Baki-Khata.apk" download class="btn" style="display:block;text-align:center;margin-top:12px;text-decoration:none;color:#14532d">📱 অ্যান্ড্রয়েড অ্যাপ (APK) ডাউনলোড</a>`}</div>`;
-    const go=()=>{const id=$('lid').value.trim(),pw=$('lpw').value.trim();if(!id||!pw)return;ERR='';
+    const go=async()=>{const id=$('lid').value.trim(),pw=$('lpw').value.trim();if(!id||!pw)return;ERR='';
       if(!/^admin$/i.test(id)){ERR='আইডি বা পাসওয়ার্ড ভুল';render();return;}
-      // everyone uses ID "admin": an 8-digit password = that DFF's own account, anything else = office key (all DFFs)
-      if(/^\d{8}$/.test(pw)){S.mode='dff';S.id='';S.c=pw;S.data=null;}else{S.mode='admin';S.k=pw;}
-      save();main.innerHTML='<div class="card mut">লোড হচ্ছে…</div>';load();};
+      // everyone uses ID "admin"; the server decides from the password: office key = all DFFs, else that DFF only
+      $('go').disabled=true;$('go').textContent='যাচাই হচ্ছে…';
+      try{const j=await call({action:'login',pw});
+        if(j.role==='admin'){S.mode='admin';S.k=pw;save();load();return;}
+        S.mode='dff';S.c=pw;S.data={made:j.made,dff:j.dff};MON=null;save();render();
+      }catch(e){ERR=(e instanceof TypeError)?'সংযোগ পাওয়া যায়নি, ইন্টারনেট দেখুন':e.message;render();}};
     $('go').onclick=go;$('lpw').onkeydown=e=>{if(e.key==='Enter')go();};return;}
   if(S.mode==='admin'){
     const A=S.all;if(!A){main.innerHTML=h+'<div class="card mut">লোড হচ্ছে…</div>';return;}
-    if(SEL&&A.dffs[SEL]){main.innerHTML=h+`<div style="margin-bottom:10px"><button class="btn" id="back">◀ সবার তালিকা</button></div>`+dffHtml(A.dffs[SEL],A.made);$('back').onclick=()=>{SEL=null;MON=null;render();window.scrollTo(0,0);};bindChips();return;}
+    if(SEL&&A.dffs[SEL]){const ch=(A.changed||[]).includes(SEL);
+      main.innerHTML=h+`<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="back">◀ সবার তালিকা</button>${ch?'<button class="btn" id="rst">🔑 পাসওয়ার্ড রিসেট</button>':''}</div>`+(ch?'<div class="warn">এই DFF নিজের পাসওয়ার্ড দিয়েছেন। ভুলে গেলে "পাসওয়ার্ড রিসেট" চাপুন — তখন অফিসের তালিকার পুরোনো পাসওয়ার্ড আবার চলবে।</div>':'')+dffHtml(A.dffs[SEL],A.made);
+      $('back').onclick=()=>{SEL=null;MON=null;render();window.scrollTo(0,0);};
+      if($('rst'))$('rst').onclick=async()=>{if(!confirm(A.dffs[SEL].n+'-এর পাসওয়ার্ড রিসেট হবে। আবার অফিসের তালিকার পাসওয়ার্ড চলবে। ঠিক আছে?'))return;
+        try{await call({action:'resetpw',key:S.k,k:SEL});A.changed=A.changed.filter(x=>x!==SEL);save();alert('রিসেট হয়েছে ✓');render();}catch(e){alert(e.message);}};
+      bindChips();return;}
     let tot=0;const list=A.order.map(k=>{const x=A.dffs[k],l=x.m[x.m.length-1];const b=l?l.cb:0;tot+=b;return {k,x,b};}).sort((a,b)=>b.b-a.b);
     h+=`<div class="card"><div class="mut sm">সব DFF মিলিয়ে বাকি (${bn(list.length)} জন) · আপডেট ${esc(bn(A.made||'—'))}</div><div class="big neg">৳ ${bn(fmt(tot))}</div>
       <input class="inp" id="q" placeholder="নাম খুঁজুন" style="letter-spacing:0;text-align:left;font-size:15px;margin-top:10px"></div><div class="card lst" id="lst"></div>`;
@@ -160,8 +167,21 @@ function render(){
     return;
   }
   if(!S.data){main.innerHTML=h+'<div class="card mut">লোড হচ্ছে…</div>';return;}
+  if(PWF){main.innerHTML=h+`<div class="card" style="max-width:420px;margin:10px auto"><b>🔑 পাসওয়ার্ড বদলান</b>
+      <div class="sm mut" style="margin:4px 0 10px">নতুন পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন (অক্ষর আর সংখ্যা মিলিয়ে)। আইডি আগের মতোই admin থাকবে।</div>
+      <label class="sm">নতুন পাসওয়ার্ড</label><input class="inp" id="np1" type="password" autocomplete="new-password">
+      <label class="sm" style="display:block;margin-top:10px">আবার লিখুন</label><input class="inp" id="np2" type="password" autocomplete="new-password">
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="pwc" style="flex:1">বাতিল</button><button class="btn p" id="pws" style="flex:2">সেভ করুন</button></div></div>`;
+    $('pwc').onclick=()=>{PWF=false;ERR='';render();};
+    $('pws').onclick=async()=>{const a=$('np1').value.trim(),b=$('np2').value.trim();
+      if(a.length<6){ERR='নতুন পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন';render();return;}
+      if(a!==b){ERR='দুইবার একই পাসওয়ার্ড লিখুন';render();return;}
+      $('pws').disabled=true;$('pws').textContent='সেভ হচ্ছে…';
+      try{await call({action:'setpw',pw:S.c,newpw:a});S.c=a;save();PWF=false;ERR='';render();alert('পাসওয়ার্ড বদলেছে ✓ এখন থেকে নতুনটা দিয়ে ঢুকবেন।');}
+      catch(e){ERR=(e instanceof TypeError)?'সংযোগ পাওয়া যায়নি':e.message;render();}};
+    return;}
   main.innerHTML=h+dffHtml(S.data.dff,S.data.made);bindChips();
-  $('foot').innerHTML='<button id="out">লগআউট</button>';$('out').onclick=()=>{if(confirm('লগআউট করবেন? আবার দেখতে আইডি-পাসওয়ার্ড লাগবে।')){S.c='';S.id='';S.data=null;S.mode='';save();render();}};
+  $('foot').innerHTML='<button id="pwb" style="margin-right:14px">🔑 পাসওয়ার্ড বদলান</button><button id="out">লগআউট</button>';$('pwb').onclick=()=>{PWF=true;ERR='';render();window.scrollTo(0,0);};$('out').onclick=()=>{if(confirm('লগআউট করবেন? আবার দেখতে আইডি-পাসওয়ার্ড লাগবে।')){S.c='';S.id='';S.data=null;S.mode='';save();render();}};
 }
 function bindChips(){document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{MON=b.dataset.m;render();});}
 
